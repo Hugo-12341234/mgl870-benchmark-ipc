@@ -776,6 +776,8 @@ La validité de construit concerne la correspondance entre les concepts étudié
 
 **Couplage et modifiabilité.** Le fichier `.proto`, le schéma GraphQL, les méthodes JSON-RPC et les conventions REST matérialisent différents types de contrat. Toutefois, le benchmark ne mesure ni le nombre de changements requis pour faire évoluer ces contrats ni le délai de coordination entre équipes. La comparaison décrit un risque architectural plausible, pas un coût organisationnel universel.
 
+**Conformité de l’implémentation JSON-RPC.** Le point d’entrée `/jsonrpc` est un handler Axum maison qui construit et interprète l’enveloppe JSON-RPC. Les tests couvrent les appels valides unitaire et batch ainsi qu’une méthode inconnue, mais ne constituent pas une suite complète de conformité à la spécification JSON-RPC 2.0. Les résultats portent donc sur le chemin d’ingestion réussi de cette implémentation, et non sur la conformité exhaustive de la bibliothèque ou du protocole; une validation dédiée ou un serveur JSON-RPC standard renforcerait la validité de construit.
+
 **Métriques et unités.** Les seuils tagués conservent désormais les p50, p95, p99, compteurs et erreurs séparément pour les quatre protocoles dans chaque résumé k6. Les exports Prometheus fournissent les séries temporelles correspondantes. Le risque principal était l’unité : k6 résume en millisecondes, tandis que Prometheus stocke les tendances temporelles en secondes. Un test synthétique, des dashboards corrigés et une unité explicite dans les exports réduisent ce risque de construit.
 
 ### 12.3. Validité externe
@@ -921,7 +923,7 @@ Une étude future pourrait mesurer des tailles intermédiaires, séparer par pro
 
 ## Déclaration d’utilisation de l’IA
 
-Des outils d’intelligence artificielle générative ont été utilisés comme assistants dans ce projet. Leur utilisation a porté sur l’exploration de formulations, la structuration du rapport, la révision linguistique, la génération et la vérification de scripts auxiliaires, ainsi que l’organisation de l’analyse des résultats.
+Des outils d’intelligence artificielle générative ont été utilisés comme assistants dans ce projet. Leur utilisation a porté sur l’exploration de formulations, la structuration du rapport, la révision linguistique, la génération et la vérification de scripts auxiliaires, l’organisation de l’analyse des résultats, ainsi que la préparation du support de présentation et des notes orales.
 
 L’IA n’a pas constitué une source de preuve expérimentale. Les mesures présentées dans ce rapport proviennent des exécutions k6, des fichiers JSON conservés dans le dépôt et des métriques/captures Grafana. Les références ont été vérifiées séparément à partir des documents et pages officielles citées. L’auteur demeure responsable du code, du protocole, de l’interprétation des données, des décisions architecturales et de la rédaction finale, et doit être en mesure de défendre chacun de ces éléments.
 
@@ -954,4 +956,3 @@ L’IA n’a pas constitué une source de preuve expérimentale. Les mesures pr�
 [13] Protocol Buffers Authors. (s. d.). *Proto Best Practices*. Documentation officielle de Protocol Buffers. Consulté le 20 novembre 2026. https://protobuf.dev/best-practices/dos-donts/
 
 [14] GraphQL Foundation. (s. d.). *Schema Change Management*. Documentation officielle de GraphQL. Consulté le 20 novembre 2026. https://www.graphql.org/learn/governance-versioning/
-
