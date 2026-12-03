@@ -31,7 +31,7 @@ node "Docker Host" as Docker {
         artifact "GraphQL\nHTTP/1.1 + JSON"
       }
 
-      node "Conteneur: server-jsonrpc\nRust / jsonrpsee\n0,25 vCPU, 512 MiB" as JsonRpcC {
+      node "Conteneur: server-jsonrpc\nRust / Axum\n0,25 vCPU, 512 MiB" as JsonRpcC {
         artifact "JSON-RPC\nHTTP/1.1 + JSON"
       }
 
@@ -80,6 +80,7 @@ Services évalués : quatre répliques de la même image
 Rust, isolées et limitées chacune à 0,25 vCPU.
 REST, GraphQL et JSON-RPC utilisent HTTP/1.1 + JSON.
 gRPC utilise HTTP/2 + Protocol Buffers.
+JSON-RPC 2.0 est traité par un handler Axum maison.
 Observabilité : Prometheus collecte les métriques,
 cAdvisor et docker-metrics observent les conteneurs,
 Grafana affiche les dashboards expérimentaux.

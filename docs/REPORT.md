@@ -237,7 +237,7 @@ Un diagramme de packages complète cette vue de déploiement en décrivant l’o
 
 ### 7.2. Vue des composants logiciels
 
-Chaque variante possède un adaptateur propre à son protocole et converge vers le même modèle conceptuel de tick et le même traitement minimal. REST utilise le routeur Axum et un extracteur JSON. GraphQL utilise un schéma `async-graphql` composé d’une mutation unitaire et d’une mutation par lots. JSON-RPC utilise un handler HTTP, une enveloppe JSON-RPC 2.0 et `serde_json` pour convertir les paramètres. gRPC utilise un service Tonic généré à partir du contrat Protocol Buffers.
+Chaque variante possède un adaptateur propre à son protocole et converge vers le même modèle conceptuel de tick et le même traitement minimal. REST utilise le routeur Axum et un extracteur JSON. GraphQL utilise un schéma `async-graphql` composé d’une mutation unitaire et d’une mutation par lots. JSON-RPC utilise une route Axum, un handler HTTP maison, une enveloppe JSON-RPC 2.0 et `serde_json` pour convertir les paramètres. Le macro `jsonrpsee` ne génère que le trait typé dont le handler appelle les méthodes; il ne fournit pas le serveur HTTP mesuré. gRPC utilise un service Tonic généré à partir du contrat Protocol Buffers.
 
 Cette architecture ne constitue pas une abstraction logicielle unique qui normaliserait les quatre protocoles derrière une interface interne commune. La convergence se fait au niveau du modèle et du comportement attendu, tandis que les étapes de transport et de désérialisation restent propres à chaque implémentation. Ce choix est important pour l’expérience : une couche d’adaptation supplémentaire aurait pu réduire les différences observables ou introduire un coût commun non pertinent.
 
@@ -351,7 +351,7 @@ Les ADRs sont conservés séparément dans `docs/adr/` pour faciliter leur maint
 
 **Contexte.** Le langage peut introduire du bruit par la gestion mémoire, le ramasse-miettes, l’exécution et les bibliothèques.
 
-**Décision.** Utiliser Rust pour les quatre serveurs, avec Axum, async-graphql, jsonrpsee et tonic/prost.
+**Décision.** Utiliser Rust pour les quatre serveurs, avec Axum pour les routes HTTP, async-graphql pour GraphQL, tonic/prost pour gRPC et un handler JSON-RPC 2.0 maison. Le macro `jsonrpsee` génère un trait typé utilisé par ce handler; le serveur JSON-RPC lui-même n’est pas lancé par `jsonrpsee`.
 
 **Options considérées.** Langage différent par protocole; même langage système; langage géré avec ramasse-miettes.
 
@@ -581,7 +581,7 @@ gRPC atteint dans chaque run le plafond demandé de 500 req/s, soit environ 250 
 
 ### 9.4. Ressources et observabilité croisée
 
-Les serveurs restent largement sous la limite mémoire de 512 MiB : les maxima observés se situent entre 139 et 199 MiB selon le run. Dans le batch représentatif, gRPC utilise aussi moins de mémoire serveur que les variantes textuelles. Le réseau reçoit davantage de données pour REST (environ 16 MiB/s au maximum) que pour gRPC (environ 6,5 MiB/s), ce qui est compatible avec une représentation binaire plus compacte sans constituer une mesure isolée du coût de sérialisation.
+En examinant les échantillons après les 60 premières secondes de chaque run afin d’écarter le démarrage des conteneurs, les maxima de mémoire serveur restent sous 200 MiB : de 111,8 à 199,0 MiB en unitaire, et de 91,8 à 144,5 MiB en batch, pour une limite de 512 MiB. La mémoire n’est donc pas le goulot observé. Son profil dépend du scénario : gRPC présente le maximum moyen le plus élevé en unitaire (193,8 MiB), mais le plus bas en batch (92,2 MiB). Il n’y a pas de gagnant mémoire indépendant du workload. Dans le batch représentatif, les panneaux Grafana montrent également la marge CPU de gRPC par rapport à la limite de `0,25` vCPU. Le réseau reçoit davantage de données pour REST (environ 16 MiB/s au maximum) que pour gRPC (environ 6,5 MiB/s), ce qui est compatible avec une représentation binaire plus compacte sans constituer une mesure isolée du coût de sérialisation.
 
 Le générateur k6 atteint au maximum environ 6,1 cœurs et 9,4 GiB dans le scénario unitaire, puis 8,7 cœurs et 5,8 GiB en batch, sur un hôte de 12 processeurs logiques et 34 GiB. Il exerce donc une pression notable et demeure une ressource partagée. Toutefois, sa capacité à maintenir 500 req/s pour gRPC batch, l’absence d’épuisement mémoire et la saturation visible des serveurs textuels n’indiquent pas que l’injecteur explique à lui seul le classement.
 
@@ -754,7 +754,7 @@ Une expérimentation de performance ne produit pas une vérité indépendante de
 
 La validité interne concerne la possibilité d’attribuer les différences observées aux facteurs étudiés plutôt qu’à une autre cause.
 
-**Différences d’implémentation.** Les quatre variantes utilisent le même langage, le même modèle de données et un traitement métier minimal, mais elles n’utilisent pas exactement la même bibliothèque ni exactement le même chemin d’exécution. Axum, async-graphql, jsonrpsee et tonic ont chacun leurs propres mécanismes internes. Les résultats portent donc sur la combinaison protocole, bibliothèque et configuration testée, et non sur une implémentation abstraite de chaque standard.
+**Différences d’implémentation.** Les quatre variantes utilisent le même langage, le même modèle de données et un traitement métier minimal, mais elles n’utilisent pas exactement la même bibliothèque ni exactement le même chemin d’exécution. Axum, async-graphql et tonic ont chacun leurs propres mécanismes internes; le handler JSON-RPC maison est servi par Axum et utilise le macro `jsonrpsee` uniquement pour un trait typé. Les résultats portent donc sur la combinaison protocole, implémentation et configuration testée, et non sur une implémentation abstraite de chaque standard.
 
 **Contamination entre exécutions.** Les services sont séparés et les quatre processus serveurs sont redémarrés avant chaque run. Prometheus et Grafana restent actifs pour conserver les séries, isolées par `testid`. Cela réduit la contamination par l’état applicatif, mais ne supprime pas les effets du cache Docker, de la température ou des autres processus Windows. L’alternance unitaire/batch et les cinq répétitions répartissent cette variabilité sans l’éliminer.
 

@@ -22,7 +22,7 @@ package "Clients de test" #E6F7FF {
 package "Adaptateurs de protocole" #FFECB3 {
   [REST Adapter\nAxum + JSON] as Rest
   [GraphQL Adapter\nasync-graphql] as Graphql
-  [JSON-RPC Adapter\njsonrpsee + JSON] as JsonRpc
+  [JSON-RPC Adapter\nAxum handler maison] as JsonRpc
   [gRPC Adapter\ntonic + Protobuf] as Grpc
 }
 

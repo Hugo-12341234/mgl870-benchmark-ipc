@@ -25,7 +25,7 @@ package "mgl870-benchmark-ipc" {
     [TickInput\ntype GraphQL] as GraphqlInput
   }
   package "jsonrpc" #E6F7FF {
-    [Handler RPC\njsonrpsee + serde_json] as JsonRpc
+    [Handler RPC\nAxum + serde_json] as JsonRpc
   }
   package "grpc" #E6F7FF {
     [Service RPC\ntonic + prost] as Grpc
