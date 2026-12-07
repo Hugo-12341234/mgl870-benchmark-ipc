@@ -1,0 +1,6 @@
+{
+  "markdown-pdf.styles": [
+    "REPORT.css"
+  ],
+  "markdown-pdf.stylesRelativePathFile": true
+}

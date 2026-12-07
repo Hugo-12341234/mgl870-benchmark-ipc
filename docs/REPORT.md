@@ -1,14 +1,8 @@
-# Étude comparative du coût architectural des protocoles de communication pour l’ingestion à haute fréquence
-
-**Auteur :** Hugo Vaillant<br>
-**Cours :** MGL870 — Architecture logicielle<br>
-**Format :** Article scientifique — Livrable 2<br>
-
-## Résumé
+# Résumé
 
 Le choix d’un protocole de communication interne met en tension la performance, l’efficacité matérielle, l’opérabilité et le couplage des contrats. Cette étude évalue dans quelles conditions l’efficacité mécanique de gRPC justifie son coût architectural supplémentaire par rapport à REST, GraphQL et JSON-RPC. Quatre interfaces équivalentes ont été implémentées dans un même artefact Rust, puis déployées dans des conteneurs isolés limités chacun à `0,25` vCPU. Deux charges ont été comparées : un tick de marché par requête et un lot de 500 ticks. La campagne officielle comprend cinq répétitions de chaque scénario, des mesures k6 et Prometheus, une télémétrie des ressources et 75 contrôles automatisés de cohérence. Pour les micro-messages, REST présente le meilleur comportement observé, avec 3 163,5 req/s et une p99 moyenne de 1 024,8 ms. Pour les lots, gRPC atteint environ 251 800 ticks/s en pointe, une p99 moyenne de 266,2 ms et toute la cadence demandée sans itération abandonnée. L’étude met ainsi en évidence une inversion de classement plutôt qu’un protocole universellement supérieur. Dans le contexte évalué, gRPC devient défendable lorsque la charge utile rend ses gains de débit, de latence et d’efficacité CPU suffisamment importants pour compenser un outillage plus spécialisé et un contrat plus couplé. Le résultat transférable est une règle de décision conditionnelle, soutenue par un protocole reproductible et explicitement limitée aux implémentations, charges et ressources étudiées.
 
-## Sommaire
+# Sommaire
 
 1. [Introduction](#1-introduction)
 2. [Contexte et motivation](#2-contexte-et-motivation)
@@ -25,6 +19,8 @@ Le choix d’un protocole de communication interne met en tension la performance
 13. [Implications pour les architectes logiciels](#13-implications-pour-les-architectes-logiciels)
 14. [Conclusion](#14-conclusion)
 15. [Références](#15-références)
+
+<div class="page-break"></div>
 
 ## 1. Introduction
 

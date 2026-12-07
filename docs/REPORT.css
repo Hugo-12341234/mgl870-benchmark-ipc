@@ -1,0 +1,209 @@
+@page {
+  size: A4;
+  margin: 21mm 22mm 22mm;
+}
+
+html {
+  color: #263246;
+  font-family: "Aptos", "Segoe UI", Arial, sans-serif;
+  font-size: 10pt;
+  line-height: 1.55;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+body {
+  margin: 0;
+  color: #263246;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  color: #17233b;
+  font-weight: 700;
+  line-height: 1.25;
+  break-after: avoid-page;
+  page-break-after: avoid;
+}
+
+h1 {
+  margin: 0 0 0.8em;
+  padding-bottom: 0.28em;
+  border-bottom: 2px solid #2fc6b0;
+  font-size: 22pt;
+}
+
+h1 + p {
+  margin-top: 0;
+}
+
+h2 {
+  margin: 1.7em 0 0.55em;
+  padding-bottom: 0.2em;
+  border-bottom: 1px solid #d9e2ec;
+  font-size: 16pt;
+}
+
+h3 {
+  margin: 1.35em 0 0.45em;
+  color: #2d5d86;
+  font-size: 12pt;
+}
+
+h4 {
+  margin: 1.1em 0 0.35em;
+  font-size: 10.5pt;
+}
+
+p {
+  margin: 0.65em 0;
+  text-align: justify;
+  hyphens: auto;
+  orphans: 3;
+  widows: 3;
+}
+
+a {
+  color: #245c83;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+
+#sommaire + ol {
+  margin: 0.4em 0 1.2em;
+  padding-left: 2.2em;
+  text-align: left;
+}
+
+#sommaire + ol li {
+  margin: 0.38em 0;
+  padding-left: 0.25em;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+ul,
+ol {
+  padding-left: 1.7em;
+}
+
+li {
+  margin: 0.22em 0;
+  text-align: justify;
+  hyphens: auto;
+  orphans: 2;
+  widows: 2;
+}
+
+table {
+  width: 100%;
+  margin: 1em 0 1.35em;
+  border-collapse: collapse;
+  font-size: 8.5pt;
+  line-height: 1.4;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+thead {
+  display: table-header-group;
+}
+
+th {
+  background: #17233b;
+  color: #ffffff;
+  font-weight: 700;
+  text-align: left;
+}
+
+th,
+td {
+  padding: 0.48em 0.58em;
+  border: 1px solid #d9e2ec;
+  overflow-wrap: anywhere;
+  vertical-align: top;
+}
+
+td {
+  text-align: left;
+}
+
+tbody tr:nth-child(even) {
+  background: #f3f6fa;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+  max-height: 175mm;
+  margin: 1em auto 0.35em;
+  object-fit: contain;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+p:has(> img) {
+  margin: 1.25em 0 0.25em;
+  text-align: center;
+  break-after: avoid;
+  page-break-after: avoid;
+}
+
+p:has(> img) + p:has(> strong:first-child) {
+  margin: 0.2em 0 1.3em;
+  color: #62728a;
+  font-size: 8.5pt;
+  text-align: center;
+}
+
+blockquote {
+  margin: 1em 0;
+  padding: 0.3em 1em;
+  border-left: 3px solid #2fc6b0;
+  background: #f3f6fa;
+  color: #46566e;
+  text-align: justify;
+  hyphens: auto;
+}
+
+code {
+  padding: 0.08em 0.25em;
+  border-radius: 3px;
+  background: #eef2f7;
+  color: #263246;
+  font-size: 0.9em;
+}
+
+pre {
+  padding: 0.9em 1em;
+  border: 1px solid #d9e2ec;
+  border-radius: 4px;
+  background: #f6f8fb;
+  font-size: 8.5pt;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  text-align: left;
+  overflow-wrap: anywhere;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+pre code {
+  padding: 0;
+  background: transparent;
+}
+
+hr {
+  height: 0;
+  margin: 2em 0;
+  border: 0;
+  border-top: 1px solid #d9e2ec;
+}
+
+.page-break {
+  height: 0;
+  break-after: page;
+  page-break-after: always;
+}
