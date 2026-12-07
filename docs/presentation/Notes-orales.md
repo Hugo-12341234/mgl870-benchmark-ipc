@@ -1,91 +1,91 @@
 # Script oral — séminaire MGL870
 
-**Durée cible : 14 min 40 s**, avec environ 20 secondes de marge. Les titres et minutages servent au repérage; le paragraphe sous chaque titre est le texte à prononcer. Les résultats chiffrés sont les moyennes des cinq répétitions officielles, sauf indication contraire. Les captures Grafana montrent des runs représentatifs.
+**Durée cible : 14 min 40 s**, avec environ 20 secondes de marge. Les titres et minutages servent au repérage; le texte sous chaque titre est le script à prononcer. Les résultats chiffrés sont les moyennes des cinq répétitions officielles, sauf indication contraire. Les captures Grafana montrent des runs représentatifs.
 
 ## 1. Ouverture — 0:15
 
-Bonjour. Je vais vous présenter mon projet, qui compare quatre protocoles de communication pour une même opération d’ingestion. L’objectif est de comprendre dans quelles conditions chaque option peut être défendue par des mesures.
+Bonjour. Mon projet compare quatre façons de faire communiquer des services pour recevoir un tick, c’est-à-dire une mise à jour de marché. La question est simple : est-ce que le meilleur choix change quand on envoie un tick ou un gros lot?
 
 ## 2. Sommaire — 0:20
 
-Je vais d’abord situer la question et expliquer les quatre protocoles avec de petits exemples. Je présenterai ensuite l’application, son déploiement et la méthode expérimentale. Nous regarderons les résultats, puis ce qu’ils signifient pour une décision d’architecture, avec les limites à garder en tête.
+Je vais d’abord expliquer les quatre options avec des exemples, puis montrer l’application et comment je l’ai déployée. Ensuite, je vais expliquer les deux tests et les mesures. On regardera les résultats, ce qu’on peut en conclure pour un ingénieur, et ce que cette expérience ne permet pas de trancher.
 
 ## 3. La question — 0:30
 
-Choisir un protocole, ce n’est pas seulement regarder la performance. Il faut aussi tenir compte des ressources, du contrat entre les services, de l’outillage et de la capacité de l’équipe à exploiter le système. Dans quel type de charge les gains justifient-ils les compromis, ou trade-offs, de chaque option? Je cherche une décision fondée sur des preuves dans un contexte défini, pas un gagnant universel.
+Quand on choisit une façon de faire communiquer deux services, la vitesse n’est pas le seul critère. Il faut aussi penser au contrat entre les services, aux outils, puis à ce qui sera facile à maintenir. Mon projet regarde surtout la performance sous une limite de CPU. L’idée n’est pas de déclarer un protocole gagnant partout, mais de comprendre ce qui arrive dans deux situations concrètes et de voir si les résultats permettent une décision défendable.
 
-## 4. REST et JSON-RPC — 0:30
+## 4. HTTP et JSON : deux modèles d’échange — 0:30
 
-REST organise l’interface autour de ressources et d’endpoints. Ici, on envoie les champs du tick dans un corps JSON à une route HTTP. JSON-RPC utilise aussi HTTP et JSON, mais exprime plutôt un appel de méthode : la requête porte un nom de méthode, des paramètres et un identifiant. Donc, même si les deux utilisent du JSON, leur contrat et la façon de penser l’opération ne sont pas les mêmes.
+Pour REST, le client envoie une requête HTTP à une adresse qui représente une ressource ou une opération, avec les données en JSON. JSON-RPC utilise aussi HTTP et JSON dans cette expérience, mais la requête nomme explicitement une méthode, comme `ingest_tick`, et lui passe des paramètres. On peut imaginer REST comme « envoyer ces données à cette adresse », et JSON-RPC comme « appeler cette fonction à distance ». Le contenu est proche; la manière de décrire l’action change.
 
-## 5. GraphQL et gRPC — 0:30
+## 5. Schéma et contrat : GraphQL et gRPC — 0:30
 
-GraphQL définit un schéma et envoie une opération, souvent une mutation. Le client choisit cette opération et peut séparer le document des valeurs. gRPC part d’un contrat en Protocol Buffers qui définit méthodes et types, puis génère le code client et serveur. Ici, il utilise HTTP/2 et transmet des messages binaires. Le contrat est plus strict, mais demande un workflow de génération et des outils adaptés.
+GraphQL expose un schéma et le client envoie une opération définie par ce schéma. Ici, c’est une mutation pour transmettre le tick. gRPC fonctionne avec un contrat écrit dans un fichier `.proto`, qui décrit les méthodes et les types. Du code peut ensuite être généré à partir de ce contrat. Dans ce projet, gRPC utilise HTTP/2 et Protocol Buffers, un format binaire. C’est plus structuré, mais ça vient aussi avec du code généré et des outils différents.
 
-## 6. Exemple REST et JSON-RPC — 0:25
+## 6. Le même tick, deux enveloppes HTTP — 0:25
 
-Voici deux exemples pour le même tick. En REST, l’endpoint indique où envoyer l’opération, et le body contient les champs. En JSON-RPC, on voit la méthode `ingest_tick`, ses paramètres et l’identifiant de requête. C’est la différence entre une interface orientée ressource et un remote procedure call explicite.
+Sur cette diapo, les deux exemples transportent le même tick : le symbole, le prix, le volume et l’horodatage. À gauche, REST envoie ces champs dans le corps d’une requête HTTP. À droite, JSON-RPC les place dans les paramètres d’une méthode nommée. La donnée ne change pas; c’est l’enveloppe autour de la donnée qui change.
 
-## 7. Exemple GraphQL et gRPC — 0:25
+## 7. Mutation GraphQL ou méthode gRPC — 0:25
 
-GraphQL envoie une mutation; ses valeurs peuvent être fournies dans des variables. Pour gRPC, le fichier `.proto` décrit la méthode et le message. Ce texte est le contrat lisible; sur le réseau, gRPC transmet une représentation binaire Protocol Buffers. Ces exemples illustrent les interfaces, pas le coût de sérialisation isolé.
+Ici, GraphQL décrit une mutation avec les valeurs du tick. Dans la version gRPC, le fichier `.proto` décrit la méthode et les champs attendus. Le fichier est lisible par une personne, mais les messages envoyés sur le réseau sont encodés en binaire. Ces exemples montrent ce que le client doit connaître pour appeler le service; ils ne mesurent pas séparément le coût de chaque étape.
 
-## 8. L’application — 0:50
+## 8. Un même modèle, quatre adaptateurs — 0:50
 
-L’application est un microservice Rust qui reçoit un tick, ou un lot de ticks, puis renvoie un acquittement. J’ai construit quatre adaptateurs qui réalisent cette même opération. REST et JSON-RPC sont servis par Axum; GraphQL utilise `async-graphql`, et gRPC utilise Tonic. Il y a une précision importante pour JSON-RPC : son endpoint est une route Axum avec un handler JSON-RPC 2.0 écrit à la main. Le macro de `jsonrpsee` génère un trait typé que le handler utilise, mais le serveur HTTP de `jsonrpsee` n’est pas lancé. Après la réception et la désérialisation, les variantes appliquent le même traitement minimal.
+L’application est écrite en Rust. Elle reçoit un tick, ou une liste de ticks, le désérialise puis répond que la requête a été acceptée. Et c’est important : dans ce projet, elle ne sauvegarde pas les ticks et ne fait pas de calcul financier. On mesure donc surtout le chemin de communication et de décodage, pas une application métier complète. REST et JSON-RPC passent par des routes Axum; GraphQL utilise `async-graphql`; gRPC utilise Tonic. Petite précision : JSON-RPC est une route Axum avec un handler écrit pour ce projet. `jsonrpsee` génère un trait typé utilisé par ce handler, mais son serveur réseau n’est pas lancé ici.
 
-## 9. Déploiement — 0:40
+## 9. Le déploiement réel du banc d’essai — 0:40
 
-Voici le diagramme de déploiement du rapport. k6 génère la charge, et les quatre serveurs s’exécutent dans des conteneurs distincts à partir du même projet. Chaque serveur reçoit le même budget : un quart de vCPU et 512 mébioctets de mémoire. À côté du chemin mesuré, cAdvisor et `docker-metrics` exposent les ressources, Prometheus les collecte et Grafana affiche les dashboards. Cette vue aide à séparer les services évalués de l’environnement d’observabilité.
+Voici le diagramme de déploiement du rapport. k6 envoie les requêtes vers des conteneurs distincts, et chaque serveur est limité à un quart de vCPU et 512 mébioctets de mémoire. Il y a une nuance au sujet du code : chaque conteneur lance le même binaire, qui contient les quatre handlers; le test cible l’interface prévue par son port. Pour les ressources, cAdvisor et `docker-metrics` alimentent Prometheus, puis Grafana affiche les courbes. La mesure vient donc du trafic de k6 et des ressources réelles des conteneurs.
 
-## 10. Zoom sur les services — 0:20
+## 10. Zoom sur les quatre services évalués — 0:20
 
-Le zoom montre les quatre conteneurs et leurs technologies. On compare des implémentations complètes, pas des protocoles abstraits; chaque bibliothèque a son chemin d’exécution. Le langage et le budget restent constants, mais les bibliothèques diffèrent.
+Ce zoom rappelle les bibliothèques derrière chaque option : Axum pour les routes HTTP, `async-graphql` pour GraphQL, un handler Axum maison pour JSON-RPC, puis Tonic et le code généré pour gRPC. C’est donc une comparaison des implémentations utilisées, pas une expérience qui sépare parfaitement le protocole de ses bibliothèques.
 
-## 11. Méthode — 0:40
+## 11. Ce qui reste constant dans la comparaison — 0:40
 
-La campagne officielle comprend cinq répétitions pour chacun de deux scénarios, donc dix runs au total. Les serveurs, l’hôte et le budget de ressources sont contrôlés, et les mêmes mesures sont collectées pour comparer les résultats. Les scripts conservent les résumés k6, les exports Prometheus et les manifestes des runs. Enfin, 75 contrôles automatisés vérifient la cohérence des artefacts et des résultats, sans échec sémantique.
+Pour rendre la comparaison plus équitable, le langage, la machine, le tick, la limite de ressources et le travail demandé restent les mêmes. Chaque scénario sollicite les quatre options en parallèle, avec cinq répétitions. Les profils de charge et les données de chaque run sont conservés. Les 75 contrôles de validation passent. Mais ça vérifie que les résultats et les fichiers sont cohérents; ça ne veut pas dire que le générateur a réussi à démarrer chaque requête demandée. On va justement distinguer ces deux choses dans les résultats.
 
-## 12. Pourquoi deux scénarios? — 1:00
+## 12. Deux charges, deux questions différentes — 1:00
 
-Le premier scénario envoie un tick par requête; le second envoie un lot de 500 ticks. Ce contraste permet d’observer deux profils différents : un petit payload où chaque appel a un coût fixe important, puis un payload plus grand où ce coût peut être amorti sur plusieurs ticks. Les 500 éléments ne sont pas présentés comme une taille universelle de production; ils forment un stress contrasté qui met en évidence des comportements différents. Deux scénarios permettaient aussi de répéter chaque test cinq fois dans le temps disponible. Avec des tailles intermédiaires, on pourrait localiser plus précisément où les résultats changent, mais cette expérience ne prétend pas mesurer ce seuil. La charge offerte monte jusqu’à 6 000 requêtes par seconde en unitaire et 500 en batch, pour chaque protocole. Ce sont des valeurs demandées au générateur, pas un débit garanti.
+Le premier test envoie un tick par requête; le second envoie 500 ticks dans chaque requête. Pourquoi ces deux tailles? Le premier représente un message minuscule, où chaque appel a son propre coût. Le lot sert à voir si ce coût peut être réparti sur beaucoup de données. Le nombre 500 est un contraste expérimental, pas une recommandation pour toutes les applications. Les tailles intermédiaires auraient permis de mieux repérer le moment où le classement change, mais elles ne sont pas dans cette campagne. k6 augmente progressivement la cadence : jusqu’à 6 000 requêtes par seconde en unitaire, et jusqu’à 500 requêtes par seconde pour les lots, par protocole. Ce sont les cadences demandées, pas la promesse qu’elles seront toutes servies.
 
-## 13. Observabilité — 0:45
+## 13. Comment les mesures arrivent à Grafana — 0:45
 
-Pour comprendre les courbes, voici comment les mesures arrivent dans Grafana. k6 suit le débit, les latences, les erreurs et les itérations qu’il n’a pas pu démarrer. Les métriques de conteneur incluent le CPU et la mémoire; Prometheus les stocke et Grafana les présente sous forme de séries temporelles. Une itération non démarrée ne signifie pas automatiquement une réponse en erreur : elle indique que le générateur n’a pas pu lancer le travail prévu. Les captures montrent la forme d’un run représentatif; pour les chiffres de synthèse, je m’appuie sur les cinq répétitions officielles.
+k6 mesure le débit, les temps de réponse et les erreurs. Il compte aussi les itérations qu’il n’a pas réussi à démarrer à temps. Prometheus conserve les mesures, tandis que cAdvisor et `docker-metrics` donnent les ressources des conteneurs; Grafana rassemble le tout en courbes. Une itération qui n’a pas démarré n’est pas une réponse d’erreur du serveur : c’est du travail prévu que k6 n’a pas pu lancer. Les captures sont des exemples de runs; les tableaux s’appuient sur les cinq répétitions.
 
-## 14. Résultats unitaires — 1:00
+## 14. Un tick par requête : débit moyen — 1:00
 
-Avec un tick par requête, REST sert en moyenne 3 163 requêtes par seconde. JSON-RPC suit à environ 3 058, tandis que gRPC et GraphQL se situent autour de 2 200. REST a également la meilleure p99 moyenne, à environ 1,025 seconde. Une interprétation plausible est que le chemin REST direct et le petit document JSON gardent le traitement simple. JSON-RPC ajoute son enveloppe et GraphQL doit analyser et exécuter une opération. Les coûts fixes du contrat gRPC sont aussi moins amortis quand chaque message est minuscule. Mais le benchmark ne profile pas séparément ces étapes : je présente donc ces mécanismes comme des explications possibles, pas comme des causes prouvées. Et ces p99 correspondent à une charge élevée, avec des files d’attente; ce ne sont pas des latences au repos.
+En unitaire, REST sert en moyenne environ 3 164 requêtes par seconde, et JSON-RPC environ 3 058. GraphQL et gRPC sont autour de 2 200. REST a aussi la p99 moyenne la plus basse, à environ 1,02 seconde. La p99, c’est le temps sous lequel 99 % des réponses sont terminées; le dernier 1 % prend plus longtemps. Ici, ces temps sont mesurés pendant une forte montée en charge, pas au repos. Par exemple, la p50 de REST est d’environ 12 millisecondes, mais sa p99 dépasse une seconde : certaines requêtes attendent longtemps quand le système sature. C’est une différence importante entre le cas typique et les réponses les plus lentes.
 
-## 15. Courbes Grafana — individuel — 0:35
+## 15. Ce que montre le run individuel dans Grafana — 0:35
 
-Cette capture Grafana illustre le run individuel numéro un. On peut suivre comment le débit servi réagit pendant la montée de charge, et comment la p99 évolue lorsque le serveur approche de sa capacité. Elle aide à comprendre la dynamique dans le temps. Les valeurs de débit et de latence que je viens de donner viennent toutefois des moyennes consolidées sur cinq répétitions, pas de cette seule capture.
+Cette capture montre un run individuel représentatif. On peut suivre le débit au fil de la montée en charge, puis voir la p99 grimper quand le système peine à suivre. Ça rend la saturation plus facile à comprendre qu’un seul chiffre dans un tableau. Par contre, il ne faut pas lire la capture comme une moyenne des cinq runs : elle illustre un run précis, tandis que les résultats précédents sont consolidés.
 
-## 16. Résultats batch — débit — 0:55
+## 16. Lots de 500 : débit utile moyen — 0:55
 
-Avec des lots de 500 ticks, le classement change. gRPC sert en moyenne environ 184 455 ticks par seconde, contre 164 073 pour REST. Cela représente à peu près 12 % de débit utile en plus. JSON-RPC atteint environ 104 489 ticks par seconde, et GraphQL environ 44 244. Ce résultat suggère que le coût fixe d’un appel pèse moins quand il est réparti sur un lot, tandis que le format binaire de gRPC peut être avantageux pour cette charge. Là encore, c’est une interprétation cohérente avec les observations, pas une mesure séparée du coût de chaque étape.
+Avec 500 ticks par requête, le classement change. gRPC atteint environ 184 455 ticks par seconde, contre 164 073 pour REST, soit environ 12 % de plus. JSON-RPC atteint près de 104 489, et GraphQL environ 44 244. Ce sont des moyennes sur toute la durée du profil, y compris les rampes; ce n’est donc pas le débit du seul plateau. Au plateau, gRPC se rapproche de la cible de 500 requêtes batch par seconde. Le fait que le classement change selon la taille est le résultat central du projet.
 
-## 17. Résultats batch — p99 — 0:55
+## 17. Lots de 500 : l’écart de p99 est marqué — 0:55
 
-La différence est encore plus nette pour la latence de queue, mesurée ici par la p99 moyenne. gRPC est à environ 266 millisecondes; REST est à 7,59 secondes, JSON-RPC à 13,40 secondes et GraphQL à 36,42 secondes. La p99 gRPC est donc environ 28 fois plus faible que celle de REST dans ce scénario. Il faut lire ce résultat avec les itérations abandonnées : les autres variantes n’arrivent pas à démarrer tout le travail demandé, alors que gRPC suit la cible. Cela signale une saturation côté capacité, pas nécessairement des erreurs de réponse.
+Pour la p99 des requêtes batch, gRPC est à environ 266 millisecondes. REST est à 7,59 secondes, JSON-RPC à 13,40 et GraphQL à 36,42. Dans ces conditions, la p99 de gRPC est environ 28 fois plus faible que celle de REST. Il faut aussi regarder ce que k6 a réussi à lancer : environ 31 à 35 % des itérations planifiées sont abandonnées dans les runs batch. Ça peut coexister avec zéro erreur parmi les requêtes qui ont bel et bien été exécutées. On mesure un système poussé jusqu’à ses limites, et non quatre services qui suivent parfaitement toute la demande.
 
-## 18. Courbes Grafana — batch — 0:35
+## 18. Ce que montre le run batch dans Grafana — 0:35
 
-Sur cette capture du run batch représentatif, le graphique de gauche montre les ticks par seconde et celui de droite la p99 dans le temps. On voit que le débit gRPC se maintient près de la cible, alors que la latence reste bien plus basse. C’est une illustration visuelle du comportement temporel. Comme pour la diapositive précédente, la courbe sert à comprendre la tendance; les valeurs chiffrées reposent sur les cinq runs.
+Cette capture montre un run batch dans le temps. À gauche, le débit en ticks; à droite, la p99. On voit que gRPC se maintient près de la cible pendant le plateau, alors que les autres options prennent beaucoup plus de retard. Le tableau donne les moyennes des cinq répétitions. Et comme la p99 gRPC varie davantage d’un run à l’autre que son débit, il vaut mieux retenir la grande différence observée, sans prétendre que chaque run donne exactement la même valeur.
 
-## 19. CPU et mémoire — 0:45
+## 19. Le CPU contraint; la mémoire reste loin de sa limite — 0:45
 
-Les ressources complètent l’analyse. En batch, les variantes textuelles s’approchent davantage de la limite CPU de 0,25 vCPU, tandis que gRPC tient la cadence autour de 0,20 vCPU. La mémoire reste sous 200 mébioctets pour les serveurs mesurés, avec une limite de 512 : elle n’apparaît donc pas comme le goulot d’étranglement dans cette expérience. Il n’y a pas non plus de gagnant mémoire général : l’empreinte observée varie selon le scénario. L’avantage batch de gRPC est compatible avec une meilleure efficacité CPU pour cette charge, mais sans profiling par étape, on ne peut pas attribuer précisément le gain à une seule cause.
+Les courbes de ressources aident à interpréter ces écarts. En batch, les variantes HTTP se rapprochent davantage de la limite de 0,25 vCPU; gRPC reste autour de 0,20. La mémoire, elle, demeure sous 200 mébioctets pour une limite de 512. Elle n’a donc pas été le facteur limitant visible dans cette expérience. C’est utile de l’avoir mesurée, mais on ne peut pas dire que gRPC gagne grâce à une cause précise : le CPU observé rend cette explication plausible, sans isoler le coût de chaque bibliothèque.
 
-## 20. Implications — 1:05
+## 20. Ce que l’ingénieur peut en retenir — 1:05
 
-Ce que j’en retiens pour un ingénieur logiciel, c’est que le choix doit suivre le workload et les contraintes de l’équipe. Pour des messages unitaires de petite taille, REST est un choix défendable ici : ses performances sont les meilleures parmi les variantes mesurées, et son intégration reste familière. Pour des lots volumineux et répétitifs, sous une contrainte CPU serrée, gRPC est plus convaincant grâce à son débit et à sa p99. Il faut alors accepter les trade-offs : contrat proto, génération de code, compatibilité des clients et outillage plus spécialisé. GraphQL peut avoir du sens lorsque la flexibilité des requêtes est importante; JSON-RPC, si un appel de méthode explicite correspond au besoin. Notre scénario fixe d’ingestion ne mesure pas directement ces avantages fonctionnels. La conclusion porte donc sur cette application et ces implémentations, pas sur un classement universel des quatre technologies.
+Ma conclusion pratique est conditionnelle. Pour un petit message envoyé à la fois, REST est le meilleur choix mesuré ici : il sert le plus de requêtes par seconde et a la meilleure p99 de ce scénario. Pour de gros lots répétitifs, avec peu de CPU disponible, gRPC est plus convaincant dans ce test : il traite plus de ticks et garde une p99 beaucoup plus basse. Ce gain vient avec un contrat `.proto`, du code généré et des outils spécifiques à intégrer. GraphQL peut être un bon choix quand la flexibilité des requêtes compte, mais notre test n’en tire pas vraiment parti. JSON-RPC peut être adapté si l’on veut appeler des méthodes distantes. Le bon choix dépend donc de la charge réelle et des besoins de l’équipe, pas seulement de ce classement.
 
-## 21. Limites — 1:00
+## 21. Ce que l’expérience ne permet pas de trancher — 1:00
 
-Les limites précisent jusqu’où on peut généraliser. D’abord, deux tailles seulement sont testées : un tick et 500 ticks. On voit une différence de régime, mais pas le seuil exact. Ensuite, l’expérience utilise un seul hôte, un stack Rust particulier et une limite CPU volontairement basse. Le service fait un traitement minimal, sans persistance ni charge métier réaliste, et le générateur k6 est partagé. Le benchmark n’isole pas le coût de parsing par profiling et ne mesure pas les coûts opérationnels de l’équipe. Enfin, le handler JSON-RPC est fait maison et n’a pas passé une suite complète de conformité. Ces limites ne font pas disparaître les tendances observées; elles bornent la conclusion que l’on peut raisonnablement en tirer.
+Il y a plusieurs limites. Je n’ai testé que deux tailles, 1 et 500; je ne connais donc pas le seuil exact où gRPC devient préférable. Il n’y a qu’un hôte et un stack Rust, avec un générateur k6 partagé entre les tests. Le serveur ne sauvegarde rien et n’exécute pas de logique métier. Le handler JSON-RPC est fait maison, et le benchmark ne profile pas séparément le transport, le parsing ou la désérialisation. Enfin, cinq répétitions montrent une tendance utile, mais ne constituent pas une preuve statistique universelle. La conclusion est solide pour ces conditions, et doit être retestée pour un autre système.
 
-## 22. Conclusion et questions — 0:40
+## 22. La conclusion de ce benchmark — 0:40
 
-Ma conclusion pour ce projet est donc claire, mais conditionnelle : pour le tick unitaire, REST donne le meilleur résultat mesuré; pour un lot de 500 ticks sous contrainte CPU, gRPC sert environ 12 % de ticks en plus que REST, avec une p99 environ 28 fois plus faible. C’est une décision architecturale défendable à partir de cette expérience, pas une règle universelle. Le seuil exact entre les deux profils reste inconnu et devrait être testé si ce détail compte pour le système visé. Merci, je suis prêt à répondre à vos questions.
+Si je résume : dans mon expérience, REST est le choix le plus convaincant pour un tick à la fois, tandis que gRPC prend l’avantage pour les lots de 500 sous une limite CPU. L’important, ce n’est pas de dire « gRPC est toujours plus rapide »; c’est de choisir un scénario qui ressemble au besoin réel, puis de le mesurer. Et si le point de bascule entre un tick et 500 compte pour le projet, il faudra tester des tailles entre les deux. Merci!
