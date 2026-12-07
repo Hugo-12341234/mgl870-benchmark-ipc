@@ -12,7 +12,7 @@ Alors voici le sommaire de ma présentation. Je vais commencer par vous parler d
 
 ## 3. La question — 0:30
 
-La question derrière mon projet, c'est : quel protocole est-ce qu'on devrait utiliser pour quelle charge? Quand je parle de charge, je parle du payload, donc des données qu'on envoie. Il y a trois dimensions principales : la performance, les ressources et l'exploitation. La performance, c'est surtout le débit et la latence. Pour les ressources, on regarde le CPU et la mémoire. Et l'exploitation, c'est à quel point c'est facile pour une équipe de maintenir la solution. Dans mon projet, je mesure surtout la performance et les ressources, parce que ce sont les dimensions qu'on peut mesurer directement. L'exploitation est importante aussi, mais elle est plus difficile à quantifier. La question en bas résume mon approche : qu'est-ce qu'une expérience contrôlée nous permet de conclure?
+La question derrière mon projet, c'est : quel protocole est-ce qu'on devrait utiliser pour quelle charge? Quand je parle de charge, je parle du payload, donc des données qu'on envoie. Il y a trois dimensions principales : la performance, les ressources et l'exploitation. La performance, c'est surtout le débit et la latence. Pour les ressources, on regarde le CPU et la mémoire. Et l'exploitation, c'est à quel point c'est facile pour une équipe de maintenir la solution. Dans mon projet, je mesure surtout la performance et les ressources, parce que ce sont les dimensions qu'on peut mesurer directement. L'exploitation est importante aussi, mais elle est plus difficile à quantifier.
 
 ## 4. HTTP et JSON : deux modèles d’échange — 0:30
 
@@ -20,43 +20,43 @@ Je vais faire un petit survol des quatre protocoles pour nous mettre en contexte
 
 ## 5. Schéma et contrat : GraphQL et gRPC — 0:30
 
-Ensuite, on a GraphQL et gRPC. GraphQL utilise un schéma et une opération choisie par le client; dans notre cas, c'est une mutation. Pour mes expérimentations, le transport est HTTP avec un document JSON. gRPC, lui, part d'un service décrit dans un fichier `.proto`; du code est généré à partir de ce contrat, puis les messages passent par HTTP/2 et Protocol Buffers. Le fichier `.proto` est lisible; ce sont les messages transmis par gRPC qui sont encodés en binaire. Dans mon projet, je compare les implémentations complètes, pas seulement le coût de sérialisation.
+Ensuite, on a GraphQL et gRPC. GraphQL utilise un schéma et une opération choisie par le client. Pour mes expérimentations, le transport c'est HTTP avec un document JSON. gRPC, lui, part d'un service décrit dans un fichier `.proto`; ya du code qui est généré à partir de ce contrat, et ensuite les messages passent par HTTP/2 et Protocol Buffers. Le fichier `.proto` lui est lisible; ce sont les messages transmis par gRPC qui sont encodés en binaire.
 
 ## 6. Le même tick, deux enveloppes HTTP — 0:25
 
-Maintenant, quelques exemples pour bien visualiser les différences. Les deux exemples montrent le même tick : le symbole SHOP, le prix, le volume et le timestamp. À gauche, REST envoie le JSON à un endpoint POST. À droite, JSON-RPC indique la méthode qui s'appelle `ingest_tick` et place le tick dans les paramètres. Les données restent les mêmes; c'est l'enveloppe autour qui change.
+Maintenant, quelques exemples pour bien visualiser les différences. Les deux exemples montrent le même tick : le symbole SHOP, le prix, le volume et le timestamp. À gauche, REST envoie le JSON à un endpoint POST. À droite, JSON-RPC indique la méthode qui s'appelle `ingest_tick` et place le tick dans les paramètres. Donc les données restent les mêmes; c'est l'enveloppe autour qui change.
 
 ## 7. Mutation GraphQL ou méthode gRPC — 0:25
 
-À gauche, l'extrait GraphQL montre une mutation et ses variables : le document décrit l'opération, et les valeurs sont fournies à part. À droite, l'extrait gRPC montre la méthode `IngestTick`, qui reçoit un `TickMessage` et retourne un accusé de réception, donc un `Ack`. Le fichier `.proto` décrit ce contrat.
+À gauche, l'extrait GraphQL montre une mutation et ses variables. Et à droite, l'extrait gRPC montre la méthode `IngestTick`, qui reçoit un `TickMessage` et retourne un accusé de réception, donc un `Ack`. Le fichier `.proto` c'est ça qui décrit ce contrat.
 
 ## 8. Un même modèle, quatre adaptateurs — 0:50
 
-Maintenant, pour mon application : j'ai fait une application Rust et, pour chaque protocole, j'ai utilisé une bibliothèque pour permettre la communication avec ce protocole. Pour REST et JSON-RPC, j'ai utilisé Axum; pour GraphQL, `async-graphql`; et pour gRPC, Tonic. Pour mes tests, le traitement demandé à chaque protocole était volontairement minimal : recevoir le payload, le désérialiser, puis accuser réception. Il n'y avait pas de logique métier ni d'opérations avec une base de données. Je voulais surtout comparer le coût du chemin de communication dans ce prototype.
+Maintenant, pour mon application : j'ai fait une application Rust et, pour chaque protocole, j'ai utilisé une librairie pour permettre la communication avec ce protocole. Pour REST et JSON-RPC, j'ai utilisé Axum; pour GraphQL, `async-graphql`; et pour gRPC, Tonic. Pour mes tests, j'ai fait un traitement très simple : recevoir le payload, le désérialiser, puis accuser réception. Il n'y avait pas de logique métier ni d'opérations avec une base de données. Je voulais surtout comparer le coût du chemin de communication.
 
 ## 9. Le déploiement réel du banc d’essai — 0:40
 
-Voici une vue plus globale de mon application. Sur le diagramme de déploiement, on part de k6, qui lance les différents scénarios et envoie les requêtes vers les conteneurs de service. Il y a quatre conteneurs, un dédié à chaque protocole, construits à partir de la même image Rust. Chaque serveur a le même budget : 0,25 vCPU et 512 MiB de mémoire. En bas, on voit le monitoring et l'observabilité avec cAdvisor, Prometheus et Grafana. Je vais expliquer un peu plus tard comment les mesures arrivent dans Grafana. L'idée de cette architecture est de garder le travail du service simple et les conditions de comparaison communes.
+Voici une vue plus globale de mon application. Sur le diagramme de déploiement, on part de k6, qui lance les différents scénarios et envoie les requêtes vers les conteneurs de service. Il y a quatre conteneurs, un dédié à chaque protocole, construits à partir de la même image Rust. Chaque serveur a le même budget : 0,25 vCPU et 512 MiB de mémoire. En bas, on voit le monitoring et l'observabilité avec cAdvisor, Prometheus et Grafana. Je vais expliquer un peu plus tard comment les mesures arrivent dans Grafana.
 
 ## 10. Zoom sur les quatre services évalués — 0:20
 
-Voici un zoom sur les quatre conteneurs du diagramme. On voit qu'on a un conteneur par protocole, avec les mêmes ressources pour chacun. On garde donc le déploiement aussi semblable que possible pendant qu'on compare les interfaces.
+Voici un zoom sur les quatre conteneurs du diagramme. On voit qu'on a un conteneur par protocole, avec les mêmes ressources pour chacun.
 
 ## 11. Ce qui reste constant dans la comparaison — 0:40
 
-En résumé, on garde le même modèle, le même traitement et le même budget pour les quatre protocoles. J'ai répété les tests cinq fois pour chacun des deux scénarios, pour voir si les résultats se répètent. Ça rend la comparaison plus solide dans les conditions testées, sans vouloir dire que les résultats s'appliquent automatiquement à tous les environnements.
+En résumé, on garde le même modèle, le même traitement et le même budget pour les quatre protocoles. J'ai répété les tests cinq fois pour chacun des deux scénarios, pour voir si les résultats se répètent. Ça rend la comparaison plus solide dans les conditions testées.
 
 ## 12. Deux charges, deux questions différentes — 1:00
 
-Maintenant, les scénarios que j'ai testés. J'ai comparé un scénario unitaire et un scénario en batch. Pour le scénario unitaire, il y a un seul tick par requête, et k6 augmente la charge jusqu'à 6 000 requêtes par seconde. Pour le scénario batch, il y a 500 ticks par requête, et k6 monte jusqu'à 500 requêtes batch par seconde. Comme chaque requête contient 500 ticks, cette cible correspond à 250 000 ticks par seconde pendant le plateau. Le premier scénario représente des échanges individuels avec un petit payload. Le deuxième teste un payload beaucoup plus lourd, pour voir ce qui arrive quand on regroupe beaucoup de données dans chaque requête. Le lot de 500 est un contraste expérimental, pas une taille universelle de production. Et les chiffres montrés ici sont les cadences demandées à k6 : certains protocoles ne réussissent pas à suivre toute la charge.
+Maintenant, les scénarios que j'ai testés. J'ai comparé un scénario unitaire et un scénario en batch. Pour le scénario unitaire, il y a un seul tick par requête, et k6 augmente la charge jusqu'à 6 000 requêtes par seconde. Pour le scénario batch, il y a 500 ticks par requête, et k6 monte jusqu'à 500 requêtes batch par seconde. Comme chaque requête contient 500 ticks, on monte donc jusqu'à 250 000 ticks par seconde. Le premier scénario représente des échanges individuels avec un petit payload. Le deuxième teste un payload beaucoup plus lourd, pour voir ce qui arrive quand on regroupe beaucoup de données dans chaque requête. Les chiffres montrés ici sont les cadences demandées à k6, faut garder en tête que certains protocoles ne réussissent pas à suivre toute la charge.
 
 ## 13. Comment les mesures arrivent à Grafana — 0:45
 
-Maintenant, comment les mesures arrivent à Grafana, et qu'est-ce qu'on mesure? k6 mesure le débit, la latence et les itérations, puis envoie ses métriques à Prometheus. Prometheus collecte et conserve les données; Grafana les interroge pour afficher les dashboards. J'ai aussi utilisé cAdvisor et `docker-metrics` pour obtenir les données de CPU, de mémoire et de réseau des conteneurs. Ces métriques sont également envoyées à Prometheus. On peut donc mettre en regard les mesures de performance venant de k6 et les ressources matérielles des conteneurs. Les dashboards montrent les courbes des runs; les chiffres consolidés que je vais citer viennent des cinq répétitions.
+Maintenant, comment les mesures arrivent à Grafana, et qu'est-ce qu'on mesure? k6 mesure le débit, la latence et les itérations, puis envoie ses métriques à Prometheus. Prometheus collecte et conserve les données; Grafana lit les données de Prometheus pour afficher les dashboards. J'ai aussi utilisé cAdvisor et `docker-metrics` pour obtenir les données de CPU, de mémoire et de réseau des conteneurs. Ces métriques sont également envoyées à Prometheus. Donc Prometheus stocke les données de performance et de ressources. Et les dashboards montrent les courbes des runs, donc en real-time.
 
 ## 14. Un tick par requête : débit moyen — 1:00
 
-Voici les résultats de performance pour le scénario unitaire, avec un tick par requête. On voit les débits moyens des cinq runs. REST arrive en tête avec environ 3 164 requêtes par seconde; JSON-RPC est proche. gRPC et GraphQL sont autour de 2 200 requêtes par seconde. REST a aussi la meilleure p99 moyenne, à environ 1,025 seconde. La p99, c'est le temps sous lequel 99 % des requêtes sont terminées; elle permet donc de voir ce qui arrive aux réponses les plus lentes.
+Voici les résultats de performance pour le scénario unitaire, avec un tick par requête. On voit les débits moyens des cinq runs. REST arrive en tête avec environ 3 164 requêtes par seconde; JSON-RPC est proche. gRPC et GraphQL sont moins bons. REST a aussi la meilleure p99 moyenne. La p99, c'est le temps sous lequel 99 % des requêtes sont terminées; elle permet donc de voir ce qui arrive aux réponses les plus lentes.
 
 ## 15. Ce que montre le run individuel dans Grafana — 0:35
 
@@ -88,7 +88,7 @@ Alors, qu'est-ce que mon expérience ne permet pas de trancher? On a quelques li
 
 ## 22. La conclusion de ce benchmark — 0:40
 
-Alors en conclusion, pour les petits échanges, REST reste probablement la meilleure option : il avait environ 3 164 requêtes par seconde et le meilleur p99 moyen. Mais pour les lots de 500, avec des contraintes CPU, gRPC atteint environ 184 500 ticks par seconde, soit 12 % de plus que REST, avec une p99 environ 28 fois plus faible. Par contre, ça ne veut pas nécessairement dire qu'il faut toujours utiliser ces protocoles de cette façon. En ingénierie logicielle, vous le savez probablement bien, mais le bon choix dépend toujours du besoin réel et du contexte. Merci de m'avoir écouté.
+Alors en conclusion, pour les petits échanges, REST reste probablement la meilleure option : il avait environ 3 164 requêtes par seconde et le meilleur p99 moyen. Mais pour les batch de 500, avec des contraintes CPU, gRPC soutenait 12 % de requêtes de plus que REST, avec un p99 environ 28 fois plus faible. Par contre, ça ne veut pas nécessairement dire qu'il faut toujours utiliser ces protocoles de cette façon. En ingénierie logicielle, vous le savez probablement bien, mais le bon choix dépend toujours du besoin réel et du contexte. Merci de m'avoir écouté.
 
 ---
 
